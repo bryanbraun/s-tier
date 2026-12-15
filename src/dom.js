@@ -1,4 +1,7 @@
-import { getVisibleTiers } from "./state.js";
+import { getVisibleTiers, hasLocalImages } from "./state.js";
+
+const LOCAL_IMAGES_NOTE = "Images stay on this device. Shared links include item names only.";
+const SHARED_IMAGES_NOTE = "This list was made with images, which aren't included in shared links.";
 
 export function getElements() {
   return {
@@ -7,6 +10,11 @@ export function getElements() {
     addItemButton: document.querySelector("#add-item-button"),
     addItemForm: document.querySelector("#add-item-form"),
     itemInput: document.querySelector("#item-name"),
+    imageInput: document.querySelector("#item-image"),
+    imagePreview: document.querySelector("#image-preview"),
+    imagePreviewThumb: document.querySelector("#image-preview-thumb"),
+    clearImageButton: document.querySelector("#clear-image-button"),
+    imageNote: document.querySelector("#image-note"),
     collapseAddItemButton: document.querySelector("#collapse-add-item-button"),
     copyLinkButton: document.querySelector("#copy-link-button"),
     clearListButton: document.querySelector("#clear-list-button"),
@@ -26,6 +34,30 @@ export function renderState(state, elements, uiState) {
 
   renderItemZone(elements.unrankedZone, state.unranked, uiState);
   renderTierRows(state, elements, uiState);
+  renderImageNote(state, elements);
+}
+
+export function renderImagePreview(elements, imageUrl) {
+  elements.imagePreview.hidden = !imageUrl;
+
+  if (imageUrl) {
+    elements.imagePreviewThumb.src = imageUrl;
+  } else {
+    elements.imagePreviewThumb.removeAttribute("src");
+  }
+}
+
+function renderImageNote(state, elements) {
+  let note = "";
+
+  if (hasLocalImages(state)) {
+    note = LOCAL_IMAGES_NOTE;
+  } else if (state.sharedWithImages) {
+    note = SHARED_IMAGES_NOTE;
+  }
+
+  elements.imageNote.textContent = note;
+  elements.imageNote.hidden = !note;
 }
 
 export function showStatus(elements, message) {
@@ -81,6 +113,19 @@ function createItemChip(item, uiState) {
   name.className = "item-name";
   name.textContent = item.name;
 
+  if (item.imageUrl) {
+    const image = document.createElement("img");
+    image.className = "item-image";
+    image.src = item.imageUrl;
+    image.alt = item.name;
+    image.draggable = false;
+    image.title = item.name;
+    chip.classList.add("has-image");
+    chip.append(image);
+  } else {
+    chip.append(name);
+  }
+
   const deleteButton = document.createElement("button");
   deleteButton.className = "item-delete";
   deleteButton.type = "button";
@@ -89,6 +134,6 @@ function createItemChip(item, uiState) {
   deleteButton.setAttribute("aria-label", `Delete ${item.name}`);
   deleteButton.dataset.deleteItem = item.id;
 
-  chip.append(name, deleteButton);
+  chip.append(deleteButton);
   return chip;
 }

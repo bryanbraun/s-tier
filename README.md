@@ -21,5 +21,5 @@ http://localhost:4173/
 ## Notes
 
 - Tier list data is stored in the URL for easy sharing.
-- The current version does not support thumbnail images, for the sake of simplicity and share-ability.
+- Items can optionally have an image. Images stay in the browser (they are never uploaded or put in the URL), so shared links show item names only. Links from a list that had images carry an `img=1` flag so recipients see a note that images are missing.
 - There is no backend, database, build step, or runtime dependency.

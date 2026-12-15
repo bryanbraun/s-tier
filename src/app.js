@@ -1,6 +1,15 @@
-import { getElements, renderState, showStatus, clearStatus } from "./dom.js";
+import { getElements, renderImagePreview, renderState, showStatus, clearStatus } from "./dom.js";
 import { initDragAndDrop } from "./drag-drop.js";
-import { addItem, createDefaultState, deleteItem, moveItem, setExtraTiers } from "./state.js";
+import {
+  addItem,
+  createDefaultState,
+  deleteItem,
+  hasLocalImages,
+  moveItem,
+  normalizeItemName,
+  releaseAllImages,
+  setExtraTiers,
+} from "./state.js";
 import { parseStateFromUrl, writeStateToUrl } from "./url-state.js";
 
 let state = parseStateFromUrl(window.location.search);
@@ -8,6 +17,10 @@ const elements = getElements();
 const uiState = {
   selectedItemId: null,
   statusTimer: null,
+  // Object URL of the image chosen in the add-item form, not yet added to an item.
+  pendingImageUrl: null,
+  // The item name we filled in from the last chosen file, so a new pick can replace it.
+  autoFilledName: null,
 };
 
 renderState(state, elements, uiState);
@@ -49,6 +62,13 @@ function bindEvents() {
     }
   });
 
+  elements.imageInput.addEventListener("change", handleImageChosen);
+
+  elements.clearImageButton.addEventListener("click", () => {
+    clearPendingImage();
+    elements.itemInput.focus();
+  });
+
   elements.copyLinkButton.addEventListener("click", copyCurrentLink);
 
   elements.clearListButton.addEventListener("click", () => {
@@ -56,6 +76,7 @@ function bindEvents() {
       return;
     }
 
+    releaseAllImages(state);
     state = createDefaultState();
     uiState.selectedItemId = null;
     collapseAddItemForm({ focusButton: false });
@@ -79,6 +100,13 @@ function bindEvents() {
   elements.app.addEventListener("click", handleAppClick);
 
   document.addEventListener("click", (event) => {
+    // Clicking anywhere outside an item deselects it, hiding its delete button
+    // (handy for clean screenshots).
+    if (uiState.selectedItemId && !event.target.closest(".tier-item")) {
+      uiState.selectedItemId = null;
+      renderState(state, elements, uiState);
+    }
+
     if (!event.target.closest(".settings")) {
       elements.settingsPanel.hidden = true;
       elements.settingsButton.setAttribute("aria-expanded", "false");
@@ -99,20 +127,74 @@ function bindEvents() {
 }
 
 function submitItem() {
-  const item = addItem(state, elements.itemInput.value);
+  const item = addItem(state, elements.itemInput.value, uiState.pendingImageUrl);
 
   if (!item) {
     return;
   }
 
   elements.itemInput.value = "";
+  // The item now owns the image URL, so reset the form without revoking it.
+  uiState.pendingImageUrl = null;
+  resetImageInput();
   uiState.selectedItemId = item.id;
   renderAndSync();
   elements.itemInput.focus();
 }
 
+function handleImageChosen() {
+  const [file] = elements.imageInput.files;
+
+  if (!file) {
+    return;
+  }
+
+  if (!file.type.startsWith("image/")) {
+    resetImageInput();
+    flashStatus("That file isn't an image");
+    return;
+  }
+
+  if (uiState.pendingImageUrl) {
+    URL.revokeObjectURL(uiState.pendingImageUrl);
+  }
+
+  uiState.pendingImageUrl = URL.createObjectURL(file);
+  renderImagePreview(elements, uiState.pendingImageUrl);
+
+  const currentName = elements.itemInput.value.trim();
+
+  if (!currentName || currentName === uiState.autoFilledName) {
+    const fileName = normalizeItemName(file.name.replace(/\.[^.]+$/, "")).slice(0, 80);
+    elements.itemInput.value = fileName;
+    uiState.autoFilledName = fileName;
+  }
+
+  elements.itemInput.focus();
+}
+
+function clearPendingImage() {
+  if (uiState.pendingImageUrl) {
+    URL.revokeObjectURL(uiState.pendingImageUrl);
+    uiState.pendingImageUrl = null;
+  }
+
+  if (elements.itemInput.value.trim() === uiState.autoFilledName) {
+    elements.itemInput.value = "";
+  }
+
+  resetImageInput();
+}
+
+function resetImageInput() {
+  elements.imageInput.value = "";
+  uiState.autoFilledName = null;
+  renderImagePreview(elements, null);
+}
+
 function collapseAddItemForm({ focusButton = true } = {}) {
   elements.addItemForm.hidden = true;
+  clearPendingImage();
   elements.itemInput.value = "";
 
   if (focusButton) {
@@ -143,7 +225,7 @@ async function copyCurrentLink() {
 
   try {
     await navigator.clipboard.writeText(window.location.href);
-    flashStatus("Link copied");
+    flashStatus(getCopiedMessage());
   } catch {
     fallbackCopyLink();
   }
@@ -159,12 +241,16 @@ function fallbackCopyLink() {
 
   try {
     document.execCommand("copy");
-    flashStatus("Link copied");
+    flashStatus(getCopiedMessage());
   } catch {
     flashStatus("Could not copy link");
   } finally {
     copyInput.remove();
   }
+}
+
+function getCopiedMessage() {
+  return hasLocalImages(state) ? "Link copied (without images)" : "Link copied";
 }
 
 function renderAndSync() {

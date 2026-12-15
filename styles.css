@@ -226,6 +226,49 @@ button {
   color: var(--muted);
 }
 
+.file-input:focus-visible + .image-upload-button {
+  outline: 3px solid rgba(125, 211, 252, 0.48);
+  outline-offset: 2px;
+}
+
+.image-upload-button {
+  cursor: pointer;
+}
+
+.image-preview {
+  position: relative;
+  display: inline-flex;
+  margin-right: 6px;
+}
+
+.image-preview-thumb {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.image-preview .image-preview-clear {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  height: 20px;
+  background: #3a2024;
+  font-size: 0.75rem;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.image-note {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
 .unranked-section {
   margin-bottom: 14px;
 }
@@ -371,6 +414,26 @@ button {
 .tier-item.is-dragging {
   opacity: 0.42;
   cursor: grabbing;
+}
+
+.tier-item.has-image {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.item-image {
+  display: block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+}
+
+.tier-item.has-image .item-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(58, 32, 36, 0.88);
 }
 
 .item-name {
@@ -523,5 +586,10 @@ button {
 
   .tier-item {
     min-height: 38px;
+  }
+
+  .item-image {
+    width: 52px;
+    height: 52px;
   }
 }

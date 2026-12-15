@@ -62,6 +62,12 @@
           placeholder="Item name"
           maxlength="80"
         >
+        <input class="visually-hidden file-input" id="item-image" name="item-image" type="file" accept="image/*">
+        <label class="button image-upload-button" for="item-image">Add image</label>
+        <span class="image-preview" id="image-preview" hidden>
+          <img class="image-preview-thumb" id="image-preview-thumb" alt="">
+          <button class="item-delete image-preview-clear" id="clear-image-button" type="button" aria-label="Remove image" title="Remove image">x</button>
+        </span>
         <button class="button button-primary" type="submit">Add</button>
         <button class="button" id="collapse-add-item-button" type="button">Done</button>
       </form>
@@ -79,6 +85,8 @@
       </section>
 
       <section class="tier-board" id="tier-board" aria-label="Tier list"></section>
+
+      <p class="image-note" id="image-note" hidden></p>
 
       <p class="status-message" id="status-message" role="status" aria-live="polite"></p>
 

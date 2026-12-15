@@ -9,15 +9,22 @@ export function createDefaultState() {
     tiers: Object.fromEntries(TIER_ORDER.map((tier) => [tier, []])),
     unranked: [],
     nextId: 1,
+    // True when the list was loaded from a link whose author had added local images.
+    sharedWithImages: false,
   };
 }
 
 export function createItemFactory(state) {
-  return (name) => {
+  return (name, imageUrl = null) => {
     const item = {
       id: `item-${state.nextId}`,
       name,
     };
+
+    // Images are local-only object URLs; they are never written to the URL.
+    if (imageUrl) {
+      item.imageUrl = imageUrl;
+    }
 
     state.nextId += 1;
     return item;
@@ -28,7 +35,7 @@ export function getVisibleTiers(state) {
   return state.showExtraTiers ? TIER_ORDER : DEFAULT_VISIBLE_TIERS;
 }
 
-export function addItem(state, rawName) {
+export function addItem(state, rawName, imageUrl = null) {
   const name = normalizeItemName(rawName);
 
   if (!name) {
@@ -36,13 +43,37 @@ export function addItem(state, rawName) {
   }
 
   const createItem = createItemFactory(state);
-  const item = createItem(name);
+  const item = createItem(name, imageUrl);
   state.unranked.push(item);
   return item;
 }
 
 export function deleteItem(state, itemId) {
-  return Boolean(removeItem(state, itemId));
+  const item = removeItem(state, itemId);
+
+  if (item) {
+    releaseItemImage(item);
+  }
+
+  return Boolean(item);
+}
+
+export function getAllItems(state) {
+  return [...state.unranked, ...TIER_ORDER.flatMap((tier) => state.tiers[tier])];
+}
+
+export function hasLocalImages(state) {
+  return getAllItems(state).some((item) => item.imageUrl);
+}
+
+export function releaseAllImages(state) {
+  getAllItems(state).forEach(releaseItemImage);
+}
+
+function releaseItemImage(item) {
+  if (item.imageUrl) {
+    URL.revokeObjectURL(item.imageUrl);
+  }
 }
 
 export function moveItem(state, itemId, destination, destinationIndex) {

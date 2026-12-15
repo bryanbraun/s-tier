@@ -1,9 +1,17 @@
-import { TIER_ORDER, createDefaultState, createItemFactory, hasShareableContent } from "./state.js";
+import {
+  TIER_ORDER,
+  createDefaultState,
+  createItemFactory,
+  hasLocalImages,
+  hasShareableContent,
+} from "./state.js";
 
 const TITLE_PARAM = "title";
 const UNRANKED_PARAM = "unranked";
 const SHOW_PARAM = "show";
 const EXTRA_TIER_VALUE = "EF";
+// Flags that the list had local images, which are never included in the link.
+const IMAGES_PARAM = "img";
 
 export function parseStateFromUrl(search) {
   const params = new URLSearchParams(search);
@@ -17,12 +25,13 @@ export function parseStateFromUrl(search) {
   state.title = params.get(TITLE_PARAM) ?? "";
   state.showExtraTiers =
     params.get(SHOW_PARAM) === EXTRA_TIER_VALUE || params.has("E") || params.has("F");
+  state.sharedWithImages = params.get(IMAGES_PARAM) === "1";
 
   for (const tier of TIER_ORDER) {
-    state.tiers[tier] = parseItemList(params.get(tier)).map(createItem);
+    state.tiers[tier] = parseItemList(params.get(tier)).map((name) => createItem(name));
   }
 
-  state.unranked = parseItemList(params.get(UNRANKED_PARAM)).map(createItem);
+  state.unranked = parseItemList(params.get(UNRANKED_PARAM)).map((name) => createItem(name));
 
   return state;
 }
@@ -60,6 +69,10 @@ export function serializeState(state) {
 
   if (state.unranked.length) {
     params.set(UNRANKED_PARAM, serializeItems(state.unranked));
+  }
+
+  if (state.sharedWithImages || hasLocalImages(state)) {
+    params.set(IMAGES_PARAM, "1");
   }
 
   return params.toString();
